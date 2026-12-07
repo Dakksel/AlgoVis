@@ -1,0 +1,849 @@
+<!DOCTYPE html>
+<html lang="kk">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AlgoViz — алгоритмдер мен деректер құрылымдарының интерактивті визуализаторы</title>
+<style>
+:root{
+  --paper:#fbfcf8; --grid:#dde7f2; --card:#fff; --ink:#1c2a4a; --muted:#5f6b80; --line:#d3dde9;
+  --accent:#1f3a93; --accent-soft:#eaf0fb; --margin:#e0475b;
+  --bar:#a9bbd6; --cmp:#f2b705; --swp:#e0475b; --done:#2f9e66; --piv:#7b4cc2;
+  --radius:10px;
+  --display:"Bahnschrift","DIN Alternate","Segoe UI",system-ui,sans-serif;
+}
+*{box-sizing:border-box}
+body{margin:0;font-family:"Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif;color:var(--ink);line-height:1.5;
+  background-color:var(--paper);
+  background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);
+  background-size:24px 24px;background-attachment:fixed}
+/* дәптердің қызыл жиек сызығы */
+body::before{content:"";position:fixed;top:0;bottom:0;left:max(8px,calc(50% - 632px));width:2px;background:var(--margin);opacity:.55;pointer-events:none;z-index:0}
+header{background:rgba(255,255,255,.94);backdrop-filter:blur(4px);border-bottom:2px solid var(--accent);position:sticky;top:0;z-index:5}
+.wrap{max-width:1200px;margin:0 auto;padding:0 20px;position:relative;z-index:1}
+.top{display:flex;align-items:center;gap:12px;padding:14px 0 2px;flex-wrap:wrap}
+.mark{width:34px;height:34px;flex:none}
+.logo{font-family:var(--display);font-weight:700;font-size:24px;letter-spacing:.2px;line-height:1.1;color:var(--accent)}
+.sub{color:var(--muted);font-size:13px}
+nav{display:flex;gap:2px;margin-top:6px;overflow-x:auto;scrollbar-width:none}
+nav::-webkit-scrollbar{display:none}
+nav button{border:0;background:none;padding:10px 14px 9px;font:inherit;font-weight:600;color:var(--muted);border-bottom:3px solid transparent;cursor:pointer;white-space:nowrap;border-radius:8px 8px 0 0}
+nav button:hover{color:var(--accent);background:var(--accent-soft)}
+nav button.active{color:var(--accent);border-color:var(--margin)}
+main{padding:22px 0 30px}
+.tab{display:none}.tab.active{display:block}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:18px;box-shadow:3px 3px 0 var(--grid)}
+:focus-visible{outline:3px solid var(--cmp);outline-offset:2px}
+h3,.score,.stats b,#stepNo{font-family:var(--display)}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) 350px;gap:16px}
+@media(max-width:940px){.grid{grid-template-columns:1fr}}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.row+.row{margin-top:8px}
+select,input[type=text],input[type=number]{font:inherit;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink)}
+input[type=number]{width:90px}
+.btn{font:inherit;font-weight:600;padding:7px 12px;border-radius:8px;border:1px solid var(--line);background:#fff;color:var(--ink);cursor:pointer}
+.btn:hover{border-color:var(--accent)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+label.ctl{display:flex;align-items:center;gap:6px;font-size:14px;color:var(--muted)}
+.spacer{flex:1}
+#bars{height:360px;display:flex;align-items:flex-end;gap:3px;padding:26px 10px 0;margin-top:16px;border-radius:8px 8px 0 0;
+  border-bottom:3px solid var(--accent);
+  background-color:#fdfefb;
+  background-image:linear-gradient(#e4ecf5 1px,transparent 1px),linear-gradient(90deg,#e4ecf5 1px,transparent 1px);
+  background-size:12px 12px;box-shadow:inset 0 0 0 1px var(--line)}
+.bar{flex:1;background:var(--bar);border-radius:5px 5px 0 0;position:relative;transition:height .12s,background-color .12s,opacity .12s;min-width:3px;transform-origin:bottom}
+.bar.grow{animation:grow .7s cubic-bezier(.2,.8,.2,1) backwards}
+@keyframes grow{from{transform:scaleY(0)}}
+.bar span{position:absolute;top:-19px;left:50%;transform:translateX(-50%);font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.bar.done{background:var(--done)} .bar.piv{background:var(--piv)} .bar.cmp{background:var(--cmp)} .bar.swp{background:var(--swp)} .bar.dim{opacity:.28}
+.msg{margin-top:12px;padding:10px 14px;background:var(--accent-soft);border-left:4px solid var(--accent);border-radius:0 8px 8px 0;min-height:46px;font-weight:500}
+.btn.primary:hover{background:#18307d}
+.btn:active:not(:disabled){transform:translateY(1px)}
+input[type=range]{accent-color:var(--accent)}
+input[type=radio]{accent-color:var(--accent)}
+footer{position:relative;z-index:1}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+@media(max-width:600px){#bars{height:260px}.logo{font-size:20px}body::before{display:none}}
+.stats{display:flex;gap:18px;flex-wrap:wrap;margin-top:10px;font-size:14px;color:var(--muted)}
+.stats b{color:var(--ink);font-variant-numeric:tabular-nums}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--muted);margin-top:10px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+pre.code{margin:0;font-family:Consolas,"Cascadia Mono",monospace;font-size:13px;background:#0f172a;color:#cbd5e1;border-radius:8px;padding:8px 0;overflow:auto}
+pre.code div{padding:2px 12px;white-space:pre;border-left:3px solid transparent}
+pre.code div.hl{background:#334155;color:#fff;border-left-color:var(--cmp)}
+h3{margin:0 0 10px;font-size:16px}
+p.note{margin:0;color:var(--muted);font-size:14px}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line)}
+th{color:var(--muted);font-weight:600}
+td.best{color:var(--done);font-weight:700}
+.side>*+*{margin-top:16px}
+.hidden{display:none}
+
+/* Стек және кезек */
+.ds{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media(max-width:940px){.ds{grid-template-columns:1fr}}
+.stackbox{height:340px;width:170px;margin:16px auto 0;border:3px solid var(--ink);border-top:0;border-radius:0 0 10px 10px;display:flex;flex-direction:column-reverse;padding:6px;gap:5px}
+.queuewrap{margin-top:16px}
+.queuelabels{display:flex;justify-content:space-between;font-size:13px;color:var(--muted);padding:0 4px}
+.queuebox{height:84px;border-top:3px solid var(--ink);border-bottom:3px solid var(--ink);display:flex;align-items:center;padding:0 6px;gap:6px;overflow:hidden}
+.item{background:var(--accent);color:#fff;font-weight:700;border-radius:8px;display:flex;align-items:center;justify-content:center;height:34px;flex:none;animation:pop .3s ease}
+.queuebox .item{width:58px;height:58px}
+.item.top{background:var(--piv)}
+.item.flash{background:var(--cmp);color:var(--ink)}
+.item.leave-up{animation:leaveUp .3s ease forwards}
+.item.leave-left{animation:leaveLeft .3s ease forwards}
+@keyframes pop{from{transform:scale(.4);opacity:0}to{transform:none;opacity:1}}
+@keyframes leaveUp{to{transform:translateY(-40px);opacity:0}}
+@keyframes leaveLeft{to{transform:translateX(-50px);opacity:0}}
+.log{font-size:13px;color:var(--muted);height:96px;overflow:auto;margin-top:12px;font-family:Consolas,monospace;background:#f8fafc;border-radius:8px;padding:8px}
+.theory{margin-top:12px;font-size:14px;color:var(--muted)}
+.theory b{color:var(--ink)}
+
+/* Ағаш */
+#bst{width:100%;height:auto;display:block;margin-top:12px;border:1px solid var(--line);border-radius:8px;
+  background-color:#fdfefb;background-image:linear-gradient(#e4ecf5 1px,transparent 1px),linear-gradient(90deg,#e4ecf5 1px,transparent 1px);background-size:12px 12px}
+#bst line{stroke:#b6c2d6;stroke-width:2}
+#bst line.path{stroke:var(--cmp);stroke-width:3}
+#bst circle{fill:#fff;stroke:var(--accent);stroke-width:2.5}
+#bst circle.visit{fill:var(--cmp);stroke:#b88900}
+#bst circle.found{fill:var(--done);stroke:#1f7a4d}
+#bst text{font:600 14px "Segoe UI",sans-serif;text-anchor:middle;dominant-baseline:central;fill:var(--ink);pointer-events:none}
+#bst text.light{fill:#fff}
+.seq{margin-top:10px;font-family:Consolas,monospace;font-size:15px;min-height:24px}
+
+/* Тест */
+.q{padding:14px 0;border-bottom:1px solid var(--line)}
+.q:last-of-type{border-bottom:0}
+.q p{margin:0 0 8px;font-weight:600}
+.q label{display:block;padding:5px 8px;border-radius:6px;cursor:pointer}
+.q label:hover{background:#f3f5fa}
+.q.ok{background:#eefaf3}.q.bad{background:#fdf0f0}
+.q .why{display:none;font-size:14px;margin-top:6px;color:var(--muted)}
+.q.ok .why,.q.bad .why{display:block}
+.score{font-size:22px;font-weight:800}
+footer{color:var(--muted);font-size:13px;text-align:center;padding:10px 0 30px}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <div class="top">
+      <svg class="mark" viewBox="0 0 32 32" aria-hidden="true">
+        <rect x="2" y="17" width="7" height="13" rx="1.5" fill="#1f3a93"/>
+        <rect x="12.5" y="9" width="7" height="21" rx="1.5" fill="#f2b705"/>
+        <rect x="23" y="3" width="7" height="27" rx="1.5" fill="#2f9e66"/>
+      </svg>
+      <div>
+        <div class="logo">AlgoViz</div>
+        <div class="sub">Алгоритм қалай жұмыс істейтінін қадам-қадаммен көріп үйрен</div>
+      </div>
+    </div>
+    <nav>
+      <button class="active" data-tab="t-sort">Сұрыптау алгоритмдері</button>
+      <button data-tab="t-ds">Стек және кезек</button>
+      <button data-tab="t-bst">Екілік іздеу ағашы</button>
+      <button data-tab="t-quiz">Өзін-өзі тексеру</button>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+
+<!-- ===================== СҰРЫПТАУ ===================== -->
+<section class="tab active" id="t-sort">
+  <div class="grid">
+    <div class="card">
+      <div class="row">
+        <select id="algo" aria-label="Алгоритм"></select>
+        <select id="preset" aria-label="Массив түрі">
+          <option value="random">Кездейсоқ массив</option>
+          <option value="reversed">Кері реттелген (ең нашар жағдай)</option>
+          <option value="nearly">Дерлік сұрыпталған</option>
+        </select>
+        <label class="ctl">Өлшемі <input type="range" id="size" min="5" max="60" value="16"> <b id="sizeVal">16</b></label>
+        <button class="btn" id="newArr">Жаңа массив</button>
+      </div>
+      <div class="row">
+        <input type="text" id="custom" placeholder="Өз массивіңіз: 5, 3, 8, 1" style="flex:1;min-width:180px">
+        <button class="btn" id="useCustom">Қолдану</button>
+      </div>
+
+      <div id="bars"></div>
+
+      <div class="row" style="margin-top:14px">
+        <button class="btn" id="toStart" title="Басына">⏮</button>
+        <button class="btn" id="back" title="Бір қадам артқа (←)">◀ Қадам</button>
+        <button class="btn primary" id="play" title="Бос орын (Space)">▶ Ойнату</button>
+        <button class="btn" id="fwd" title="Бір қадам алға (→)">Қадам ▶</button>
+        <label class="ctl">Жылдамдық <input type="range" id="speed" min="1" max="10" value="5"></label>
+        <span class="spacer"></span>
+        <span class="sub" id="stepNo"></span>
+      </div>
+
+      <div class="msg" id="msg"></div>
+      <div class="stats">
+        <span>Салыстыру: <b id="cCount">0</b></span>
+        <span>Ауыстыру / жазу: <b id="sCount">0</b></span>
+      </div>
+      <div class="legend">
+        <span><i style="background:var(--cmp)"></i>салыстырылуда</span>
+        <span><i style="background:var(--swp)"></i>ауыстырылуда / жазылуда</span>
+        <span><i style="background:var(--piv)"></i>тірек / минимум / key</span>
+        <span><i style="background:var(--done)"></i>өз орнында</span>
+        <span><i style="background:var(--bar);opacity:.35"></i>қазір қаралмайтын бөлік</span>
+      </div>
+    </div>
+
+    <div class="side">
+      <div class="card">
+        <h3>Псевдокод</h3>
+        <pre class="code" id="code"></pre>
+      </div>
+      <div class="card">
+        <h3 id="algoName"></h3>
+        <p class="note" id="algoDesc"></p>
+        <table style="margin-top:10px" id="cx"></table>
+      </div>
+      <div class="card">
+        <h3>Алгоритмдерді салыстыру</h3>
+        <p class="note">Бес алгоритм дәл осы массивте қанша операция жасайтынын көрсетеді.</p>
+        <button class="btn" id="compareBtn" style="margin-top:10px">Салыстыру кестесін құру</button>
+        <div id="compareOut" style="margin-top:10px"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== СТЕК ЖӘНЕ КЕЗЕК ===================== -->
+<section class="tab" id="t-ds">
+  <div class="ds">
+    <div class="card">
+      <h3>Стек (Stack) — LIFO</h3>
+      <div class="row">
+        <input type="number" id="sVal" placeholder="Сан" min="0" max="999">
+        <button class="btn primary" id="sPush">push</button>
+        <button class="btn" id="sPop">pop</button>
+        <button class="btn" id="sPeek">peek</button>
+        <button class="btn" id="sClear">Тазалау</button>
+      </div>
+      <div class="stackbox" id="stackBox"></div>
+      <div class="log" id="sLog"></div>
+      <div class="theory"><b>LIFO</b> (Last In, First Out): соңғы кірген элемент бірінші шығады. Барлық амал O(1) уақытта орындалады.<br>
+        Мысалдар: үйілген тәрелкелер, браузердегі «Артқа» батырмасы, Ctrl+Z (болдырмау), функция шақыруларының стегі.</div>
+    </div>
+    <div class="card">
+      <h3>Кезек (Queue) — FIFO</h3>
+      <div class="row">
+        <input type="number" id="qVal" placeholder="Сан" min="0" max="999">
+        <button class="btn primary" id="qEnq">enqueue</button>
+        <button class="btn" id="qDeq">dequeue</button>
+        <button class="btn" id="qPeek">front</button>
+        <button class="btn" id="qClear">Тазалау</button>
+      </div>
+      <div class="queuewrap">
+        <div class="queuelabels"><span>← шығу (front)</span><span>кіру (rear) ←</span></div>
+        <div class="queuebox" id="queueBox"></div>
+      </div>
+      <div class="log" id="qLog" style="margin-top:16px"></div>
+      <div class="theory"><b>FIFO</b> (First In, First Out): бірінші кірген элемент бірінші шығады. Барлық амал O(1).<br>
+        Мысалдар: дүкендегі кезек, принтерге жіберілген құжаттар, процессордағы тапсырмалар кезегі, ағашты деңгей бойынша аралау.</div>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== АҒАШ ===================== -->
+<section class="tab" id="t-bst">
+  <div class="grid">
+    <div class="card">
+      <div class="row">
+        <input type="number" id="tVal" placeholder="Сан" min="0" max="999">
+        <button class="btn primary" id="tIns">Қосу</button>
+        <button class="btn" id="tFind">Іздеу</button>
+        <button class="btn" id="tDel">Өшіру</button>
+        <span class="spacer"></span>
+        <button class="btn" id="tRand">Кездейсоқ ағаш</button>
+        <button class="btn" id="tClear">Тазалау</button>
+      </div>
+      <div class="row">
+        <span class="sub">Аралау:</span>
+        <button class="btn" data-trav="in">Inorder (Сол–Түбір–Оң)</button>
+        <button class="btn" data-trav="pre">Preorder (Түбір–Сол–Оң)</button>
+        <button class="btn" data-trav="post">Postorder (Сол–Оң–Түбір)</button>
+        <button class="btn" data-trav="bfs">Деңгей бойынша (BFS)</button>
+        <label class="ctl">Жылдамдық <input type="range" id="tSpeed" min="1" max="10" value="5"></label>
+      </div>
+      <svg id="bst" viewBox="0 0 600 200" role="img" aria-label="Екілік іздеу ағашы"></svg>
+      <div class="msg" id="tMsg">Сан енгізіп «Қосу» батырмасын басыңыз немесе «Кездейсоқ ағаш» құрыңыз.</div>
+      <div class="seq" id="tSeq"></div>
+      <div class="stats"><span>Түйін саны: <b id="tCount">0</b></span><span>Биіктігі: <b id="tHeight">0</b></span></div>
+    </div>
+    <div class="side">
+      <div class="card">
+        <h3>Екілік іздеу ағашы (BST)</h3>
+        <p class="note">Әр түйіннің <b>сол</b> жағындағы барлық мән одан кіші, <b>оң</b> жағындағы барлық мән одан үлкен. Сондықтан іздеу әр қадамда ағаштың жартысын тастап отырады.</p>
+        <table style="margin-top:10px">
+          <tr><th>Амал</th><th>Орташа</th><th>Ең нашар</th></tr>
+          <tr><td>Іздеу</td><td>O(log n)</td><td>O(n)</td></tr>
+          <tr><td>Қосу</td><td>O(log n)</td><td>O(n)</td></tr>
+          <tr><td>Өшіру</td><td>O(log n)</td><td>O(n)</td></tr>
+        </table>
+        <p class="note" style="margin-top:10px">Тәжірибе: 10, 20, 30, 40, 50 сандарын ретімен қосып көріңіз. Ағаш «тізімге» айналады, сондықтан ең нашар жағдай O(n) болады.</p>
+      </div>
+      <div class="card">
+        <h3>Өшірудің үш жағдайы</h3>
+        <p class="note">1) Баласы жоқ (жапырақ): жай өшіріледі.<br>2) Бір баласы бар: баласы оның орнына келеді.<br>3) Екі баласы бар: оң жақ бұтақтағы ең кіші мән (ізбасар) оның орнына көшіріледі.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== ТЕСТ ===================== -->
+<section class="tab" id="t-quiz">
+  <div class="card" style="max-width:820px;margin:0 auto">
+    <h3>Өзін-өзі тексеру тесті</h3>
+    <p class="note">10 сұрақ. Нәтижені мұғалімге жіберу үшін «Нәтижені көшіру» батырмасын пайдаланыңыз.</p>
+    <div class="row" style="margin-top:10px">
+      <input type="text" id="qName" placeholder="Аты-жөніңіз, сыныбыңыз" style="flex:1">
+    </div>
+    <form id="quiz"></form>
+    <div class="row" style="margin-top:14px">
+      <button class="btn primary" id="qSubmit">Тексеру</button>
+      <button class="btn" id="qReset">Қайта бастау</button>
+      <button class="btn hidden" id="qCopy">Нәтижені көшіру</button>
+      <span class="spacer"></span>
+      <span class="score" id="qScore"></span>
+    </div>
+  </div>
+</section>
+
+</main>
+<footer>НИРС жобасы · «Информатикадағы инновациялық педагогикалық технологиялар» · Интерактивті визуализация әдісі</footer>
+
+<script>
+"use strict";
+const $ = s => document.querySelector(s);
+const $$ = s => [...document.querySelectorAll(s)];
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const rnd = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
+const speedToMs = v => Math.round(1000 * Math.pow(0.68, v - 1));
+
+/* ---------- Қойындылар ---------- */
+$$("nav button").forEach(b => b.onclick = () => {
+  $$("nav button").forEach(x => x.classList.toggle("active", x === b));
+  $$(".tab").forEach(t => t.classList.toggle("active", t.id === b.dataset.tab));
+  if (b.dataset.tab !== "t-sort") pause();
+});
+
+/* =====================================================
+   1. СҰРЫПТАУ АЛГОРИТМДЕРІ
+   Әр алгоритм алдын ала «кадрлар» тізімін жасайды,
+   сондықтан алға да, артқа да қадамдап жүруге болады.
+   ===================================================== */
+function recorder(arr) {
+  const F = [], st = { c: 0, s: 0, sorted: new Set() };
+  const push = (line, msg, hl = {}) =>
+    F.push({ arr: arr.slice(), line, msg, c: st.c, s: st.s, sorted: new Set(st.sorted), ...hl });
+  return { F, st, push };
+}
+function finish(arr, F, st, push) {
+  for (let k = 0; k < arr.length; k++) st.sorted.add(k);
+  push(-1, `Дайын! Массив сұрыпталды. Салыстыру: ${st.c}, ауыстыру/жазу: ${st.s}.`);
+  return F;
+}
+
+function bubbleSort(a) {
+  const arr = a.slice(), { F, st, push } = recorder(arr), n = arr.length;
+  push(0, "Көпіршікті сұрыптау басталды. Көршілес екі элементті салыстырып, үлкенін оңға жылжытамыз.");
+  for (let i = 0; i < n - 1; i++) {
+    let swapped = false;
+    push(1, `${i + 1}-өту басталды`);
+    for (let j = 0; j < n - 1 - i; j++) {
+      st.c++;
+      push(2, `A[${j}]=${arr[j]} және A[${j + 1}]=${arr[j + 1]} салыстырылады`, { cmp: [j, j + 1] });
+      if (arr[j] > arr[j + 1]) {
+        [arr[j], arr[j + 1]] = [arr[j + 1], arr[j]]; st.s++; swapped = true;
+        push(3, `${arr[j + 1]} > ${arr[j]}, сондықтан орындары ауыстырылды`, { swp: [j, j + 1] });
+      }
+    }
+    st.sorted.add(n - 1 - i);
+    push(4, `${arr[n - 1 - i]} саны өз орнына жетті`);
+    if (!swapped) { push(5, "Бұл өтуде бірде-бір ауыстыру болмады: массив сұрыпталған, тоқтаймыз."); break; }
+  }
+  return finish(arr, F, st, push);
+}
+
+function selectionSort(a) {
+  const arr = a.slice(), { F, st, push } = recorder(arr), n = arr.length;
+  push(0, "Таңдау арқылы сұрыптау: әр қадамда қалған бөліктен ең кіші элементті тауып, алға қоямыз.");
+  for (let i = 0; i < n - 1; i++) {
+    let m = i;
+    push(1, `i=${i}: әзірге ең кішісі A[${i}]=${arr[i]}`, { piv: [m] });
+    for (let j = i + 1; j < n; j++) {
+      st.c++;
+      push(2, `A[${j}]=${arr[j]} < A[${m}]=${arr[m]} ме?`, { cmp: [j], piv: [m] });
+      if (arr[j] < arr[m]) { m = j; push(3, `Иә, жаңа минимум: ${arr[m]}`, { piv: [m] }); }
+    }
+    if (m !== i) {
+      [arr[i], arr[m]] = [arr[m], arr[i]]; st.s++;
+      push(4, `Минимум ${arr[i]} ${i}-орынға қойылды`, { swp: [i, m] });
+    } else push(4, `${arr[i]} өз орнында тұр, ауыстыру қажет емес`, { piv: [i] });
+    st.sorted.add(i);
+  }
+  return finish(arr, F, st, push);
+}
+
+function insertionSort(a) {
+  const arr = a.slice(), { F, st, push } = recorder(arr), n = arr.length;
+  push(0, "Кірістіру арқылы сұрыптау: сол жақ бөлік әрқашан сұрыпталған, жаңа элементті оған дұрыс орынға кірістіреміз.");
+  for (let i = 1; i < n; i++) {
+    push(1, `key = A[${i}] = ${arr[i]}, оны сол жақтағы сұрыпталған бөлікке кірістіреміз`, { piv: [i], range: [0, i] });
+    let j = i - 1;
+    while (j >= 0) {
+      st.c++;
+      push(2, `A[${j}]=${arr[j]} > key=${arr[j + 1]} ме?`, { cmp: [j], piv: [j + 1], range: [0, i] });
+      if (arr[j] > arr[j + 1]) {
+        [arr[j], arr[j + 1]] = [arr[j + 1], arr[j]]; st.s++;
+        push(3, `Иә, ${arr[j + 1]} бір орын оңға жылжыды`, { swp: [j, j + 1], range: [0, i] });
+        j--;
+      } else break;
+    }
+    push(4, `key=${arr[j + 1]} ${j + 1}-орынға кірістірілді`, { piv: [j + 1], range: [0, i] });
+  }
+  return finish(arr, F, st, push);
+}
+
+function mergeSort(a) {
+  const arr = a.slice(), { F, st, push } = recorder(arr), n = arr.length;
+  push(0, "Біріктіру арқылы сұрыптау: массивті екіге бөлеміз, әр бөлікті сұрыптаймыз, сосын біріктіреміз («бөліп ал да, билей бер»).");
+  (function ms(l, r) {
+    if (l >= r) { push(1, `[${l}..${r}] бөлігінде бір элемент бар, ол сұрыпталған деп саналады`, { range: [l, r] }); return; }
+    const m = (l + r) >> 1;
+    push(2, `[${l}..${r}] бөлігі [${l}..${m}] және [${m + 1}..${r}] болып бөлінеді`, { range: [l, r] });
+    ms(l, m); ms(m + 1, r);
+    const L = arr.slice(l, m + 1), R = arr.slice(m + 1, r + 1);
+    let i = 0, j = 0, k = l;
+    while (i < L.length && j < R.length) {
+      st.c++;
+      push(3, `Сол бөліктен ${L[i]}, оң бөліктен ${R[j]} салыстырылады`, { range: [l, r], cmp: [k] });
+      arr[k] = L[i] <= R[j] ? L[i++] : R[j++]; st.s++;
+      push(4, `Кішісі ${arr[k]} A[${k}] орнына жазылды`, { range: [l, r], swp: [k] });
+      k++;
+    }
+    while (i < L.length) { arr[k] = L[i++]; st.s++; push(4, `Қалған ${arr[k]} A[${k}] орнына жазылды`, { range: [l, r], swp: [k] }); k++; }
+    while (j < R.length) { arr[k] = R[j++]; st.s++; push(4, `Қалған ${arr[k]} A[${k}] орнына жазылды`, { range: [l, r], swp: [k] }); k++; }
+    push(4, `[${l}..${r}] бөлігі біріктірілді және сұрыпталды`, { range: [l, r] });
+  })(0, n - 1);
+  return finish(arr, F, st, push);
+}
+
+function quickSort(a) {
+  const arr = a.slice(), { F, st, push } = recorder(arr), n = arr.length;
+  push(0, "Жылдам сұрыптау: тірек (pivot) элемент таңдаймыз, одан кішілерін солға, үлкендерін оңға жинаймыз.");
+  (function qs(l, r) {
+    if (l > r) return;
+    if (l === r) { st.sorted.add(l); push(1, `[${l}] бөлігінде бір элемент бар, ол өз орнында`, { range: [l, r] }); return; }
+    const p = arr[r]; let i = l;
+    push(2, `[${l}..${r}] бөлігі: тірек = A[${r}] = ${p}`, { range: [l, r], piv: [r] });
+    for (let j = l; j < r; j++) {
+      st.c++;
+      push(3, `A[${j}]=${arr[j]} < тірек ${p} ме?`, { range: [l, r], piv: [r], cmp: [j] });
+      if (arr[j] < p) {
+        if (i !== j) {
+          [arr[i], arr[j]] = [arr[j], arr[i]]; st.s++;
+          push(4, `Иә, ${arr[i]} сол жақ бөлікке (A[${i}]) ауыстырылды`, { range: [l, r], piv: [r], swp: [i, j] });
+        } else push(4, `Иә, ${arr[j]} сол жақ бөлікте қалады`, { range: [l, r], piv: [r], cmp: [j] });
+        i++;
+      }
+    }
+    if (i !== r) { [arr[i], arr[r]] = [arr[r], arr[i]]; st.s++; }
+    st.sorted.add(i);
+    push(5, `Тірек ${p} өз орнына (A[${i}]) қойылды: сол жағы кіші, оң жағы үлкен`, { range: [l, r], swp: [i] });
+    qs(l, i - 1); qs(i + 1, r);
+  })(0, n - 1);
+  return finish(arr, F, st, push);
+}
+
+const ALGOS = {
+  bubble: {
+    name: "Көпіршікті сұрыптау (Bubble sort)", gen: bubbleSort,
+    desc: "Көршілес элементтерді салыстырып, үлкенін оңға «қалқытады». Әр өтуден кейін ең үлкен элемент соңына жетеді.",
+    cx: ["O(n)", "O(n²)", "O(n²)", "O(1)", "Иә"],
+    code: ["процедура bubbleSort(A):", "  i = 0 … n−2 үшін:", "    j = 0 … n−2−i үшін: егер A[j] > A[j+1]", "      ауыстыр(A[j], A[j+1])", "    A[n−1−i] өз орнында", "    ауыстыру болмаса → тоқта"]
+  },
+  selection: {
+    name: "Таңдау арқылы сұрыптау (Selection sort)", gen: selectionSort,
+    desc: "Сұрыпталмаған бөліктен ең кіші элементті іздеп, оны бөліктің басына қояды.",
+    cx: ["O(n²)", "O(n²)", "O(n²)", "O(1)", "Жоқ"],
+    code: ["процедура selectionSort(A):", "  i = 0 … n−2 үшін: min = i", "    j = i+1 … n−1 үшін: егер A[j] < A[min]", "      min = j", "    ауыстыр(A[i], A[min])"]
+  },
+  insertion: {
+    name: "Кірістіру арқылы сұрыптау (Insertion sort)", gen: insertionSort,
+    desc: "Карта ойнағанда қолдағы карталарды реттегендей: әр жаңа элементті сұрыпталған бөліктегі дұрыс орнына кірістіреді.",
+    cx: ["O(n)", "O(n²)", "O(n²)", "O(1)", "Иә"],
+    code: ["процедура insertionSort(A):", "  i = 1 … n−1 үшін: key = A[i]", "    j = i−1; j ≥ 0 және A[j] > key болғанша:", "      A[j+1] = A[j]; j = j−1", "    A[j+1] = key"]
+  },
+  merge: {
+    name: "Біріктіру арқылы сұрыптау (Merge sort)", gen: mergeSort,
+    desc: "«Бөліп ал да, билей бер» әдісі: массивті жартыға бөледі, бөліктерді рекурсивті сұрыптап, екі сұрыпталған бөлікті біріктіреді.",
+    cx: ["O(n log n)", "O(n log n)", "O(n log n)", "O(n)", "Иә"],
+    code: ["процедура mergeSort(A, l, r):", "  егер l ≥ r: қайт", "  m = (l+r)/2; mergeSort(l, m); mergeSort(m+1, r)", "  біріктіру: L[i] мен R[j] салыстыр", "    кішісін A[k]-ға жаз; k = k+1"]
+  },
+  quick: {
+    name: "Жылдам сұрыптау (Quick sort)", gen: quickSort,
+    desc: "Тірек элемент таңдап, массивті одан кіші және үлкен екі бөлікке бөледі, сосын әр бөлікті рекурсивті сұрыптайды. Практикада ең жылдамдарының бірі.",
+    cx: ["O(n log n)", "O(n log n)", "O(n²)", "O(log n)", "Жоқ"],
+    code: ["процедура quickSort(A, l, r):", "  егер l ≥ r: қайт", "  pivot = A[r]; i = l", "  j = l … r−1 үшін: егер A[j] < pivot", "    ауыстыр(A[i], A[j]); i = i+1", "  ауыстыр(A[i], A[r]); quickSort(l, i−1); quickSort(i+1, r)"]
+  }
+};
+
+const barsEl = $("#bars"), codeEl = $("#code");
+let base = [], frames = [], idx = 0, playing = false, timer = null;
+
+Object.entries(ALGOS).forEach(([k, v]) => $("#algo").add(new Option(v.name, k)));
+
+function makeArray() {
+  const n = +$("#size").value, kind = $("#preset").value;
+  let a = Array.from({ length: n }, () => rnd(5, 99));
+  if (kind === "reversed") a.sort((x, y) => y - x);
+  if (kind === "nearly") {
+    a.sort((x, y) => x - y);
+    for (let t = 0; t < Math.max(1, n >> 3); t++) { const i = rnd(0, n - 2); [a[i], a[i + 1]] = [a[i + 1], a[i]]; }
+  }
+  return a;
+}
+
+function build() {
+  pause();
+  const A = ALGOS[$("#algo").value];
+  frames = A.gen(base); idx = 0;
+  $("#algoName").textContent = A.name;
+  $("#algoDesc").textContent = A.desc;
+  $("#cx").innerHTML = `<tr><th>Ең жақсы</th><th>Орташа</th><th>Ең нашар</th></tr>
+    <tr><td>${A.cx[0]}</td><td>${A.cx[1]}</td><td>${A.cx[2]}</td></tr>
+    <tr><th>Қосымша жады</th><th colspan="2">Тұрақтылық (stable)</th></tr>
+    <tr><td>${A.cx[3]}</td><td colspan="2">${A.cx[4]}</td></tr>`;
+  codeEl.innerHTML = "";
+  A.code.forEach(l => { const d = document.createElement("div"); d.textContent = l; codeEl.appendChild(d); });
+  barsEl.innerHTML = "";
+  $("#compareOut").innerHTML = "";
+  render();
+}
+
+function render() {
+  const f = frames[idx], n = f.arr.length;
+  if (barsEl.children.length !== n) {
+    barsEl.innerHTML = "";
+    for (let k = 0; k < n; k++) { const d = document.createElement("div"); d.className = "bar"; d.appendChild(document.createElement("span")); barsEl.appendChild(d); }
+  }
+  const max = Math.max(...f.arr, 1);
+  const cmp = new Set(f.cmp || []), swp = new Set(f.swp || []), piv = new Set(f.piv || []);
+  const showVal = n <= 30;
+  [...barsEl.children].forEach((d, k) => {
+    d.style.height = (f.arr[k] / max * 90) + "%";
+    d.firstChild.textContent = showVal ? f.arr[k] : "";
+    let c = "bar";
+    if (f.sorted.has(k)) c += " done";
+    if (piv.has(k)) c += " piv";
+    if (cmp.has(k)) c += " cmp";
+    if (swp.has(k)) c += " swp";
+    if (f.range && (k < f.range[0] || k > f.range[1])) c += " dim";
+    d.className = c;
+  });
+  [...codeEl.children].forEach((d, k) => d.classList.toggle("hl", k === f.line));
+  $("#msg").textContent = f.msg;
+  $("#cCount").textContent = f.c;
+  $("#sCount").textContent = f.s;
+  $("#stepNo").textContent = `Қадам ${idx + 1} / ${frames.length}`;
+}
+
+function step(d) { pause(); idx = Math.min(frames.length - 1, Math.max(0, idx + d)); render(); }
+function play() {
+  if (idx >= frames.length - 1) idx = 0;
+  playing = true; $("#play").textContent = "⏸ Пауза"; tick();
+}
+function tick() {
+  if (!playing) return;
+  if (idx < frames.length - 1) { idx++; render(); timer = setTimeout(tick, speedToMs(+$("#speed").value)); }
+  else pause();
+}
+function pause() { playing = false; clearTimeout(timer); $("#play").textContent = "▶ Ойнату"; }
+
+$("#play").onclick = () => playing ? pause() : play();
+$("#fwd").onclick = () => step(1);
+$("#back").onclick = () => step(-1);
+$("#toStart").onclick = () => { pause(); idx = 0; render(); };
+$("#algo").onchange = build;
+$("#preset").onchange = () => { base = makeArray(); build(); };
+$("#newArr").onclick = () => { base = makeArray(); build(); };
+$("#size").oninput = () => { $("#sizeVal").textContent = $("#size").value; base = makeArray(); build(); };
+$("#useCustom").onclick = () => {
+  const nums = $("#custom").value.split(/[\s,;]+/).filter(Boolean).map(Number);
+  if (nums.length < 2 || nums.length > 60 || nums.some(x => !Number.isFinite(x) || x < 0 || x > 999)) {
+    $("#msg").textContent = "Қате: 2-ден 60-қа дейін, 0…999 аралығындағы сандарды үтір арқылы енгізіңіз.";
+    return;
+  }
+  base = nums; build();
+};
+$("#custom").addEventListener("keydown", e => { if (e.key === "Enter") $("#useCustom").click(); });
+
+document.addEventListener("keydown", e => {
+  if (!$("#t-sort").classList.contains("active")) return;
+  if (["INPUT", "SELECT", "TEXTAREA"].includes(document.activeElement.tagName)) return;
+  if (e.code === "Space") { e.preventDefault(); playing ? pause() : play(); }
+  if (e.key === "ArrowRight") step(1);
+  if (e.key === "ArrowLeft") step(-1);
+});
+
+$("#compareBtn").onclick = () => {
+  const rows = Object.entries(ALGOS).map(([k, A]) => { const F = A.gen(base), last = F[F.length - 1]; return { name: A.name.split(" (")[0], c: last.c, s: last.s, t: last.c + last.s }; });
+  const minT = Math.min(...rows.map(r => r.t));
+  $("#compareOut").innerHTML = `<table><tr><th>Алгоритм</th><th>Салыст.</th><th>Ауыст.</th><th>Барлығы</th></tr>${
+    rows.map(r => `<tr><td>${r.name}</td><td>${r.c}</td><td>${r.s}</td><td class="${r.t === minT ? "best" : ""}">${r.t}</td></tr>`).join("")
+  }</table><p class="note" style="margin-top:6px">n = ${base.length}. Жасылмен ең аз операция жасаған алгоритм белгіленген. Массив түрін өзгертіп, нәтижені салыстырыңыз.</p>`;
+};
+
+base = makeArray(); build();
+// Бет ашылғанда бағандар бір рет «өсіп» шығады
+[...barsEl.children].forEach((d, k) => { d.style.animationDelay = (k * 35) + "ms"; d.classList.add("grow"); });
+setTimeout(() => [...barsEl.children].forEach(d => { d.classList.remove("grow"); d.style.animationDelay = ""; }), 1400);
+
+/* =====================================================
+   2. СТЕК ЖӘНЕ КЕЗЕК
+   ===================================================== */
+const CAP = 8;
+const stack = [], queue = [];
+const stackBox = $("#stackBox"), queueBox = $("#queueBox");
+
+function logTo(el, text) { const d = document.createElement("div"); d.textContent = text; el.prepend(d); }
+function readVal(inp) { const v = inp.value.trim() === "" ? rnd(1, 99) : Math.max(0, Math.min(999, Math.round(+inp.value))); inp.value = ""; inp.focus(); return v; }
+function itemEl(v) { const d = document.createElement("div"); d.className = "item"; d.textContent = v; return d; }
+function markStack() { [...stackBox.children].forEach((d, i, all) => d.classList.toggle("top", i === all.length - 1)); }
+function markQueue() { [...queueBox.children].forEach((d, i) => d.classList.toggle("top", i === 0)); }
+
+$("#sPush").onclick = () => {
+  const v = readVal($("#sVal"));
+  if (stack.length >= CAP) { logTo($("#sLog"), `push(${v}) → ҚАТЕ: стек толы (stack overflow)`); return; }
+  stack.push(v); stackBox.appendChild(itemEl(v)); markStack();
+  logTo($("#sLog"), `push(${v}) → [${stack.join(", ")}]`);
+};
+$("#sPop").onclick = () => {
+  if (!stack.length) { logTo($("#sLog"), "pop() → ҚАТЕ: стек бос (stack underflow)"); return; }
+  const v = stack.pop(), el = [...stackBox.children].filter(d => !d.classList.contains("leave-up")).pop();
+  el.classList.add("leave-up"); setTimeout(() => { el.remove(); markStack(); }, 300);
+  logTo($("#sLog"), `pop() → ${v} шықты, қалғаны: [${stack.join(", ")}]`);
+};
+$("#sPeek").onclick = () => {
+  if (!stack.length) { logTo($("#sLog"), "peek() → стек бос"); return; }
+  const el = [...stackBox.children].filter(d => !d.classList.contains("leave-up")).pop();
+  el.classList.add("flash"); setTimeout(() => el.classList.remove("flash"), 600);
+  logTo($("#sLog"), `peek() → жоғарғы элемент ${stack[stack.length - 1]} (өшірілмейді)`);
+};
+$("#sClear").onclick = () => { stack.length = 0; stackBox.innerHTML = ""; $("#sLog").innerHTML = ""; };
+
+$("#qEnq").onclick = () => {
+  const v = readVal($("#qVal"));
+  if (queue.length >= CAP) { logTo($("#qLog"), `enqueue(${v}) → ҚАТЕ: кезек толы`); return; }
+  queue.push(v); queueBox.appendChild(itemEl(v)); markQueue();
+  logTo($("#qLog"), `enqueue(${v}) → [${queue.join(", ")}]`);
+};
+$("#qDeq").onclick = () => {
+  if (!queue.length) { logTo($("#qLog"), "dequeue() → ҚАТЕ: кезек бос"); return; }
+  const v = queue.shift(), el = [...queueBox.children].find(d => !d.classList.contains("leave-left"));
+  el.classList.add("leave-left"); setTimeout(() => { el.remove(); markQueue(); }, 300);
+  logTo($("#qLog"), `dequeue() → ${v} шықты, қалғаны: [${queue.join(", ")}]`);
+};
+$("#qPeek").onclick = () => {
+  if (!queue.length) { logTo($("#qLog"), "front() → кезек бос"); return; }
+  const el = [...queueBox.children].find(d => !d.classList.contains("leave-left"));
+  el.classList.add("flash"); setTimeout(() => el.classList.remove("flash"), 600);
+  logTo($("#qLog"), `front() → алдыңғы элемент ${queue[0]} (өшірілмейді)`);
+};
+$("#qClear").onclick = () => { queue.length = 0; queueBox.innerHTML = ""; $("#qLog").innerHTML = ""; };
+$("#sVal").addEventListener("keydown", e => { if (e.key === "Enter") $("#sPush").click(); });
+$("#qVal").addEventListener("keydown", e => { if (e.key === "Enter") $("#qEnq").click(); });
+
+/* =====================================================
+   3. ЕКІЛІК ІЗДЕУ АҒАШЫ
+   ===================================================== */
+class Node { constructor(v) { this.v = v; this.l = null; this.r = null; } }
+let root = null, busy = false;
+const svg = $("#bst"), NS = "http://www.w3.org/2000/svg";
+const tSay = t => $("#tMsg").textContent = t;
+const tMs = () => speedToMs(+$("#tSpeed").value) + 120;
+
+function height(n) { return n ? 1 + Math.max(height(n.l), height(n.r)) : 0; }
+function draw(hl = new Map()) {
+  const nodes = [];
+  let x = 0;
+  (function walk(n, d) { if (!n) return; walk(n.l, d + 1); n.x = x++; n.d = d; nodes.push(n); walk(n.r, d + 1); })(root, 0);
+  const W = Math.max(600, nodes.length * 52 + 60), H = Math.max(160, (height(root)) * 72 + 30);
+  const off = (W - (nodes.length - 1) * 52) / 2;
+  const cx = n => off + n.x * 52, cy = n => 36 + n.d * 72;
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  svg.innerHTML = "";
+  const el = (tag, attrs) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); svg.appendChild(e); return e; };
+  nodes.forEach(n => [n.l, n.r].forEach(c => {
+    if (c) el("line", { x1: cx(n), y1: cy(n), x2: cx(c), y2: cy(c), class: hl.has(n) && hl.has(c) ? "path" : "" });
+  }));
+  nodes.forEach(n => {
+    const cls = hl.get(n) || "";
+    el("circle", { cx: cx(n), cy: cy(n), r: 20, class: cls });
+    el("text", { x: cx(n), y: cy(n), class: cls === "found" ? "light" : "" }).textContent = n.v;
+  });
+  $("#tCount").textContent = nodes.length;
+  $("#tHeight").textContent = height(root);
+}
+
+async function walkTo(v, hl) {
+  let cur = root, steps = 0;
+  while (cur) {
+    steps++; hl.set(cur, "visit"); draw(hl);
+    if (v === cur.v) { hl.set(cur, "found"); draw(hl); tSay(`${v} табылды! ${steps} салыстыру жасалды.`); await sleep(tMs()); return cur; }
+    tSay(`${v} ${v < cur.v ? "<" : ">"} ${cur.v}, сондықтан ${v < cur.v ? "сол" : "оң"} жаққа өтеміз`);
+    await sleep(tMs());
+    cur = v < cur.v ? cur.l : cur.r;
+  }
+  tSay(`${v} ағашта жоқ. ${steps} салыстыру жасалды.`);
+  return null;
+}
+
+async function insert(v) {
+  if (!root) { root = new Node(v); draw(new Map([[root, "found"]])); tSay(`${v} ағаштың түбірі (root) болды.`); return; }
+  let cur = root; const hl = new Map();
+  while (true) {
+    hl.set(cur, "visit"); draw(hl);
+    if (v === cur.v) { hl.set(cur, "found"); draw(hl); tSay(`${v} ағашта бар. BST-де қайталанатын мән қосылмайды.`); return; }
+    const dir = v < cur.v ? "l" : "r";
+    tSay(`${v} ${v < cur.v ? "<" : ">"} ${cur.v}, сондықтан ${v < cur.v ? "сол" : "оң"} жаққа өтеміз`);
+    await sleep(tMs());
+    if (!cur[dir]) { cur[dir] = new Node(v); hl.set(cur[dir], "found"); draw(hl); tSay(`${v} бос орынға жаңа түйін ретінде қосылды.`); return; }
+    cur = cur[dir];
+  }
+}
+
+function del(n, v) {
+  if (!n) return null;
+  if (v < n.v) n.l = del(n.l, v);
+  else if (v > n.v) n.r = del(n.r, v);
+  else {
+    if (!n.l) return n.r;
+    if (!n.r) return n.l;
+    let s = n.r; while (s.l) s = s.l;
+    n.v = s.v; n.r = del(n.r, s.v);
+  }
+  return n;
+}
+
+async function remove(v) {
+  const hl = new Map();
+  const node = await walkTo(v, hl);
+  if (!node) return;
+  let why;
+  if (!node.l && !node.r) why = "Баласы жоқ түйін (жапырақ) болғандықтан, жай өшірілді.";
+  else if (!node.l || !node.r) why = "Бір баласы болғандықтан, баласы оның орнына келді.";
+  else {
+    let s = node.r; while (s.l) s = s.l;
+    const h2 = new Map([[node, "found"], [s, "visit"]]); draw(h2);
+    tSay(`Екі баласы бар. Оң бұтақтағы ең кіші мән ${s.v} (ізбасар) оның орнына көшіріледі.`);
+    await sleep(tMs() * 2);
+    why = `Екі баласы болғандықтан, орнына ізбасары ${s.v} келді.`;
+  }
+  root = del(root, v); draw(); tSay(`${v} өшірілді. ${why}`);
+}
+
+async function traverse(kind) {
+  if (!root) { tSay("Ағаш бос."); return; }
+  const order = [];
+  if (kind === "bfs") {
+    const q = [root];
+    while (q.length) { const n = q.shift(); order.push(n); if (n.l) q.push(n.l); if (n.r) q.push(n.r); }
+  } else (function t(n) {
+    if (!n) return;
+    if (kind === "pre") order.push(n);
+    t(n.l);
+    if (kind === "in") order.push(n);
+    t(n.r);
+    if (kind === "post") order.push(n);
+  })(root);
+  const names = { in: "Inorder: сол бұтақ → түбір → оң бұтақ. BST-де сандар өсу ретімен шығады!", pre: "Preorder: түбір → сол бұтақ → оң бұтақ. Ағашты көшіру үшін қолданылады.", post: "Postorder: сол бұтақ → оң бұтақ → түбір. Ағашты өшіру үшін қолданылады.", bfs: "Деңгей бойынша (BFS): кезек (queue) көмегімен жоғарыдан төмен, солдан оңға." };
+  tSay(names[kind]);
+  const hl = new Map(), out = [];
+  for (const n of order) { hl.set(n, "found"); draw(hl); out.push(n.v); $("#tSeq").textContent = out.join(" → "); await sleep(tMs()); }
+}
+
+async function run(fn) {
+  if (busy) return;
+  busy = true; $$("#t-bst button").forEach(b => b.disabled = true);
+  try { await fn(); } finally { busy = false; $$("#t-bst button").forEach(b => b.disabled = false); }
+}
+function tRead() {
+  const s = $("#tVal").value.trim();
+  if (s === "" || !Number.isFinite(+s)) { tSay("Алдымен сан енгізіңіз."); return null; }
+  $("#tVal").value = ""; $("#tVal").focus();
+  return Math.max(0, Math.min(999, Math.round(+s)));
+}
+$("#tIns").onclick = () => { const v = tRead(); if (v !== null) { $("#tSeq").textContent = ""; run(() => insert(v)); } };
+$("#tFind").onclick = () => { const v = tRead(); if (v !== null) { $("#tSeq").textContent = ""; run(() => walkTo(v, new Map())); } };
+$("#tDel").onclick = () => { const v = tRead(); if (v !== null) { $("#tSeq").textContent = ""; run(() => remove(v)); } };
+$("#tVal").addEventListener("keydown", e => { if (e.key === "Enter") $("#tIns").click(); });
+$$("[data-trav]").forEach(b => b.onclick = () => run(() => traverse(b.dataset.trav)));
+$("#tClear").onclick = () => { root = null; draw(); $("#tSeq").textContent = ""; tSay("Ағаш тазаланды."); };
+$("#tRand").onclick = () => {
+  root = null; const used = new Set();
+  const first = rnd(40, 60); used.add(first); root = new Node(first);
+  while (used.size < 9) {
+    const v = rnd(5, 95); if (used.has(v)) continue; used.add(v);
+    let c = root; while (true) { const d = v < c.v ? "l" : "r"; if (!c[d]) { c[d] = new Node(v); break; } c = c[d]; }
+  }
+  draw(); $("#tSeq").textContent = ""; tSay("Кездейсоқ ағаш құрылды. Енді іздеу, өшіру немесе аралауды байқап көріңіз.");
+};
+draw();
+
+/* =====================================================
+   4. ӨЗІН-ӨЗІ ТЕКСЕРУ ТЕСТІ
+   ===================================================== */
+const QUIZ = [
+  { q: "Көпіршікті сұрыптаудың ең нашар жағдайдағы күрделілігі қандай?", o: ["O(n)", "O(n log n)", "O(n²)", "O(log n)"], a: 2, why: "Екі кірістірілген цикл бар, кері реттелген массивте әр жұп салыстырылады: O(n²)." },
+  { q: "Қай алгоритм тірек (pivot) элементті пайдаланады?", o: ["Merge sort", "Quick sort", "Insertion sort", "Bubble sort"], a: 1, why: "Quick sort тірек арқылы массивті кіші және үлкен бөліктерге бөледі." },
+  { q: "Стек қай принцип бойынша жұмыс істейді?", o: ["FIFO", "LIFO", "Кездейсоқ қатынау", "Басымдық бойынша"], a: 1, why: "LIFO: соңғы кірген элемент бірінші шығады." },
+  { q: "Кезек (queue) қай принцип бойынша жұмыс істейді?", o: ["LIFO", "FILO", "FIFO", "Сұрыпталған тәртіп"], a: 2, why: "FIFO: бірінші кірген элемент бірінші шығады." },
+  { q: "[5, 1, 4] массивіне көпіршікті сұрыптаудың бірінші өтуінен кейін не шығады?", o: ["[1, 5, 4]", "[1, 4, 5]", "[5, 4, 1]", "[4, 1, 5]"], a: 1, why: "5 пен 1 ауысады: [1,5,4], сосын 5 пен 4 ауысады: [1,4,5]." },
+  { q: "Merge sort-тың барлық жағдайдағы күрделілігі:", o: ["O(n log n)", "O(n²)", "O(n)", "O(1)"], a: 0, why: "Массив log n рет бөлінеді, әр деңгейде біріктіру O(n): O(n log n)." },
+  { q: "Екілік іздеу ағашын inorder (сол–түбір–оң) аралағанда сандар қалай шығады?", o: ["Кездейсоқ", "Кему ретімен", "Деңгей бойынша", "Өсу ретімен"], a: 3, why: "Сол жақтағылар кіші, оң жақтағылар үлкен болғандықтан, inorder өсу ретін береді." },
+  { q: "Массив бұрыннан сұрыпталған болса, кірістіру арқылы сұрыптаудың күрделілігі қандай?", o: ["O(n²)", "O(n)", "O(n log n)", "O(log n)"], a: 1, why: "Әр элемент тек бір рет салыстырылады, ешнәрсе жылжымайды: O(n)." },
+  { q: "BST-де ізделген сан ағымдағы түйіннен кіші болса, қайда өтеміз?", o: ["Оң жаққа", "Түбірге", "Сол жаққа", "Іздеу тоқтайды"], a: 2, why: "Кіші мәндер әрқашан сол бұтақта орналасады." },
+  { q: "Бос стектен pop() жасағанда туындайтын қате қалай аталады?", o: ["Stack overflow", "Stack underflow", "Null pointer", "Index out of range"], a: 1, why: "Underflow: бос құрылымнан элемент алуға тырысу. Overflow — толы құрылымға қосу." }
+];
+
+function buildQuiz() {
+  $("#quiz").innerHTML = QUIZ.map((x, i) => `<div class="q" id="q${i}"><p>${i + 1}. ${x.q}</p>${
+    x.o.map((o, j) => `<label><input type="radio" name="q${i}" value="${j}"> ${o}</label>`).join("")
+  }<div class="why">${x.why}</div></div>`).join("");
+  $("#qScore").textContent = ""; $("#qCopy").classList.add("hidden");
+}
+let lastResult = "";
+$("#qSubmit").onclick = () => {
+  let ok = 0;
+  QUIZ.forEach((x, i) => {
+    const sel = document.querySelector(`input[name=q${i}]:checked`);
+    const right = sel && +sel.value === x.a; if (right) ok++;
+    const box = $("#q" + i); box.classList.remove("ok", "bad"); box.classList.add(right ? "ok" : "bad");
+  });
+  const pct = Math.round(ok / QUIZ.length * 100);
+  $("#qScore").textContent = `${ok} / ${QUIZ.length} (${pct}%)`;
+  const name = $("#qName").value.trim() || "Аты көрсетілмеген";
+  lastResult = `${name}; AlgoViz тесті; ${ok}/${QUIZ.length}; ${pct}%; ${new Date().toLocaleString("kk-KZ")}`;
+  $("#qCopy").classList.remove("hidden");
+};
+$("#qCopy").onclick = async () => {
+  try { await navigator.clipboard.writeText(lastResult); $("#qCopy").textContent = "Көшірілді ✓"; }
+  catch { prompt("Нәтижені көшіріңіз:", lastResult); }
+  setTimeout(() => $("#qCopy").textContent = "Нәтижені көшіру", 1500);
+};
+$("#qReset").onclick = buildQuiz;
+buildQuiz();
+</script>
+</body>
+</html>
